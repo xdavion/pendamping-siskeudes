@@ -1,0 +1,6 @@
+{
+  "versionName": "1.0.0",
+  "windowsUrl": "https://github.com/deathhc/pendamping-siskeudes/releases/latest/download/PendampingSiskeudes-v1.0.0-win-x64.exe",
+  "sha256": "",
+  "changelog": "Rilis awal v1.0.0 Pendamping Siskeudes: Input kegiatan sekali jadi 7 berkas SPJ (PDF F4/A4, Word .docx, Excel .xlsx), hitung otomatis PPN & PPh 21/22/23, import Excel Siskeudes, Rekap Kas BKU, dan fitur Auto-Update GitHub Releases."
+}

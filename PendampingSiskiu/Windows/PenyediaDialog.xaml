@@ -1,0 +1,87 @@
+<Window x:Class="PendampingSiskiu.Windows.PenyediaDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Data Penyedia / Toko / Rekanan"
+        Width="480" Height="490"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F8FAFC">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Master Penyedia / Rekanan Desa" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+
+            <TextBlock Text="Nama Usaha / Toko / CV *" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+            <TextBox x:Name="TxtNamaUsaha" Margin="0,0,0,8"/>
+
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Nama Pemilik / Direktur" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtPemilik"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Jenis Usaha" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <ComboBox x:Name="CmbJenis">
+                        <ComboBoxItem Content="Toko/ATK" IsSelected="True"/>
+                        <ComboBoxItem Content="Material/Bangunan"/>
+                        <ComboBoxItem Content="Konsumsi/Catering"/>
+                        <ComboBoxItem Content="Jasa/Percetakan"/>
+                        <ComboBoxItem Content="Lainnya"/>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Alamat Lengkap" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+            <TextBox x:Name="TxtAlamat" Margin="0,0,0,8"/>
+
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="NPWP Penyedia" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtNpwp"/>
+                </StackPanel>
+                <CheckBox x:Name="ChkPunyaNpwp" Grid.Column="2" Content="Memiliki NPWP" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+            </Grid>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="No. HP / WA" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtNoHp"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Nama Bank" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtBank"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="No. Rekening" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtNoRek"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Batal" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="BtnBatal_Click"/>
+            <Button Content="Simpan Penyedia" Style="{StaticResource PrimaryButton}" Click="BtnSimpan_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

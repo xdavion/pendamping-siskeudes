@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PendampingSiskiu.Tests/PendampingSiskiu.Tests.csproj" />
+  <Project Path="PendampingSiskiu/PendampingSiskiu.csproj" />
+</Solution>

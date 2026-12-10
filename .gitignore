@@ -1,0 +1,32 @@
+# .NET / Visual Studio
+bin/
+obj/
+publish-out/
+release-assets/
+*.user
+*.suo
+*.cache
+.vs/
+TestResults/
+
+# Databases & local outputs
+*.db
+*.db-shm
+*.db-wal
+*.pdf
+*.docx
+*.xlsx
+
+# Secrets & signing keys
+*.jks
+*.keystore
+*.pfx
+*.snk
+local.properties
+.env
+.env.*
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

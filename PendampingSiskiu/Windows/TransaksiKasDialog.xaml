@@ -1,0 +1,92 @@
+<Window x:Class="PendampingSiskiu.Windows.TransaksiKasDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Catat Transaksi Buku Kas Umum (BKU)"
+        Width="480" Height="450"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F8FAFC">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Form Transaksi Kas Desa" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Tanggal" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <DatePicker x:Name="DpTanggal"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Nomor Bukti" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtNoBukti"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Jenis Kas" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <ComboBox x:Name="CmbJenisKas">
+                        <ComboBoxItem Content="Tunai" IsSelected="True"/>
+                        <ComboBoxItem Content="Bank"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Sumber Dana" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <ComboBox x:Name="CmbSumberDana">
+                        <ComboBoxItem Content="DDS" IsSelected="True"/>
+                        <ComboBoxItem Content="ADD"/>
+                        <ComboBoxItem Content="PAD"/>
+                        <ComboBoxItem Content="PBH"/>
+                        <ComboBoxItem Content="PBP"/>
+                        <ComboBoxItem Content="PBK"/>
+                        <ComboBoxItem Content="DLL"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="Kode Rekening" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtKodeRek" Text="4.2.1.01"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Uraian Transaksi" FontSize="12" Foreground="#475569" Margin="0,0,0,3"/>
+            <TextBox x:Name="TxtUraian" Height="56" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" Margin="0,0,0,10"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Penerimaan / Masuk (Rp)" FontSize="12" Foreground="#15803D" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtPenerimaan" Text="0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Pengeluaran / Keluar (Rp)" FontSize="12" Foreground="#B91C1C" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                    <TextBox x:Name="TxtPengeluaran" Text="0"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Batal" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="BtnBatal_Click"/>
+            <Button Content="Simpan Transaksi" Style="{StaticResource PrimaryButton}" Click="BtnSimpan_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
