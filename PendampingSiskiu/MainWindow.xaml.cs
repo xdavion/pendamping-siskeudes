@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     // Tax calc presets
     private readonly IReadOnlyList<TaxPreset> _taxPresets = TaxCalculatorService.GetPresets();
     private bool _isUpdatingCalc;
+    private bool _isInitialized;
 
     public MainWindow()
     {
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
 
         TxtSidebarVersion.Text = $"Versi {AppUpdaterService.GetCurrentVersion()} • SQLite Offline";
 
+        _isInitialized = true;
         InitTaxCalculatorPresets();
         ReloadAllData();
         SwitchPage("Dashboard");
@@ -229,7 +231,11 @@ public partial class MainWindow : Window
         GridKegiatan.ItemsSource = filtered.ToList();
     }
 
-    private void FilterKegiatan_Changed(object sender, EventArgs e) => ApplyKegiatanFilter();
+    private void FilterKegiatan_Changed(object sender, EventArgs e)
+    {
+        if (!_isInitialized) return;
+        ApplyKegiatanFilter();
+    }
 
     private void BtnResetFilterKegiatan_Click(object sender, RoutedEventArgs e)
     {
@@ -391,7 +397,7 @@ public partial class MainWindow : Window
 
     private void EdCmbPenyedia_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoadingEditor) return;
+        if (!_isInitialized || _isLoadingEditor) return;
         if (EdCmbPenyedia.SelectedItem is Penyedia p)
         {
             EdNamaPenerima.Text = p.NamaUsaha;
@@ -493,7 +499,7 @@ public partial class MainWindow : Window
 
     private void EdJenisPph_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoadingEditor) return;
+        if (!_isInitialized || _isLoadingEditor) return;
         var jenis = (JenisPph)Math.Max(0, EdJenisPph.SelectedIndex);
         var npwp = EdPunyaNpwp.IsChecked == true;
         var defaultRate = jenis switch
@@ -508,12 +514,21 @@ public partial class MainWindow : Window
         RecalcEditorTaxSummary();
     }
 
-    private void EdTaxRecalc_Trigger(object sender, RoutedEventArgs e) => RecalcEditorTaxSummary();
-    private void EdTaxRecalc_TextChanged(object sender, TextChangedEventArgs e) => RecalcEditorTaxSummary();
+    private void EdTaxRecalc_Trigger(object sender, RoutedEventArgs e)
+    {
+        if (!_isInitialized) return;
+        RecalcEditorTaxSummary();
+    }
+
+    private void EdTaxRecalc_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_isInitialized) return;
+        RecalcEditorTaxSummary();
+    }
 
     private void RecalcEditorTaxSummary()
     {
-        if (_isLoadingEditor || EdSumBruto is null) return;
+        if (!_isInitialized || _isLoadingEditor || EdSumBruto is null) return;
 
         var bruto = ParseDecimal(EdTotalBruto.Text);
         var kenaPpn = EdKenaPpn.IsChecked == true;
@@ -653,12 +668,21 @@ public partial class MainWindow : Window
         return list;
     }
 
-    private void GenCmbKegiatan_SelectionChanged(object sender, SelectionChangedEventArgs e) => RefreshDocumentPreview();
-    private void GenPreviewRefresh_Event(object sender, SelectionChangedEventArgs e) => RefreshDocumentPreview();
+    private void GenCmbKegiatan_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isInitialized) return;
+        RefreshDocumentPreview();
+    }
+
+    private void GenPreviewRefresh_Event(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isInitialized) return;
+        RefreshDocumentPreview();
+    }
 
     private void RefreshDocumentPreview()
     {
-        if (PreviewDocViewer is null || GenCmbKegiatan?.SelectedItem is not KegiatanSpj k) return;
+        if (!_isInitialized || PreviewDocViewer is null || GenCmbKegiatan?.SelectedItem is not KegiatanSpj k) return;
         var fullK = _db.GetKegiatanById(k.Id) ?? k;
         var docIdx = Math.Max(0, GenCmbPreviewDoc.SelectedIndex);
         PreviewDocViewer.Document = SpjPrintPreviewBuilder.BuildFlowDocument(_profil, fullK, (JenisDokumenSpj)docIdx, GetSelectedKertas());
@@ -790,7 +814,7 @@ public partial class MainWindow : Window
 
     private void CalcCmbPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (CalcCmbPreset.SelectedItem is not TaxPreset preset) return;
+        if (!_isInitialized || CalcCmbPreset.SelectedItem is not TaxPreset preset) return;
         _isUpdatingCalc = true;
         CalcChkPpn.IsChecked = preset.KenaPpn;
         CalcTxtTarifPpn.Text = preset.TarifPpn.ToString("0.##", CultureInfo.InvariantCulture);
@@ -802,11 +826,15 @@ public partial class MainWindow : Window
         RecalcStandaloneTax();
     }
 
-    private void CalcInput_Changed(object sender, TextChangedEventArgs e) => RecalcStandaloneTax();
+    private void CalcInput_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_isInitialized) return;
+        RecalcStandaloneTax();
+    }
 
     private void CalcCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (_isUpdatingCalc) return;
+        if (!_isInitialized || _isUpdatingCalc) return;
         if (sender == CalcChkNpwp && CalcCmbPreset.SelectedItem is TaxPreset preset)
         {
             _isUpdatingCalc = true;
@@ -819,7 +847,7 @@ public partial class MainWindow : Window
 
     private void RecalcStandaloneTax()
     {
-        if (_isUpdatingCalc || CalcOutDpp is null) return;
+        if (!_isInitialized || _isUpdatingCalc || CalcOutDpp is null) return;
         var res = TaxCalculatorService.Calculate(new TaxCalculationInput(
             ParseDecimal(CalcTxtBruto.Text),
             CalcChkPpn.IsChecked == true,
@@ -841,7 +869,7 @@ public partial class MainWindow : Window
 
     private void RefreshBkuGrid()
     {
-        if (GridBku is null) return;
+        if (!_isInitialized || GridBku is null) return;
         var jenis = (BkuFilterJenis?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Semua";
         var sumber = (BkuFilterSumber?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Semua";
 
@@ -853,7 +881,11 @@ public partial class MainWindow : Window
         BkuSaldoAkhir.Text = FormatHelper.Rupiah(rows.LastOrDefault()?.SaldoBerjalan ?? 0m);
     }
 
-    private void BkuFilter_Changed(object sender, SelectionChangedEventArgs e) => RefreshBkuGrid();
+    private void BkuFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isInitialized) return;
+        RefreshBkuGrid();
+    }
 
     private void BtnAddKas_Click(object sender, RoutedEventArgs e)
     {
