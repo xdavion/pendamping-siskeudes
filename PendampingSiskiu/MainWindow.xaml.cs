@@ -33,6 +33,14 @@ public partial class MainWindow : Window
     // Import preview state
     private ObservableCollection<ImportPreviewRow> _importRows = new();
 
+    // Siltap RAB Rinci state
+    private SiltapRabHeader _siltapHeader = new();
+    private List<SiltapRabRinci> _allSiltapItems = new();
+    private List<RekeningSiltapOption> _siltapRekeningOptions = new();
+    private int _siltapEditingId;
+    private bool _isSiltapEditing;
+    private bool _isLoadingSiltap;
+
     // Tax calc presets
     private readonly IReadOnlyList<TaxPreset> _taxPresets = TaxCalculatorService.GetPresets();
     private bool _isUpdatingCalc;
@@ -76,6 +84,8 @@ public partial class MainWindow : Window
         _allPenyedia = _db.GetAllPenyedia();
         _allKegiatan = _db.GetAllKegiatan();
         _allBku = _db.GetAllTransaksiKas();
+        _siltapHeader = _db.GetSiltapRabHeader();
+        _allSiltapItems = _db.GetAllSiltapRabRinci();
 
         TxtSidebarDesa.Text = _profil.NamaDesa.ToUpperInvariant();
         TxtHeaderDesa.Text = $"{_profil.NamaDesa.ToUpperInvariant()} • TA {_profil.TahunAnggaran}";
@@ -85,6 +95,7 @@ public partial class MainWindow : Window
         RefreshGeneratorDropdown();
         RefreshBkuGrid();
         RefreshMasterViews();
+        RefreshSiltapView();
     }
 
     // ==================== NAVIGATION ====================
@@ -98,6 +109,7 @@ public partial class MainWindow : Window
     private void SwitchPage(string page)
     {
         PageDashboard.Visibility = Visibility.Collapsed;
+        PageSiltap.Visibility = Visibility.Collapsed;
         PageKegiatan.Visibility = Visibility.Collapsed;
         PageEditor.Visibility = Visibility.Collapsed;
         PageGenerator.Visibility = Visibility.Collapsed;
@@ -106,7 +118,7 @@ public partial class MainWindow : Window
         PageImport.Visibility = Visibility.Collapsed;
         PageMaster.Visibility = Visibility.Collapsed;
 
-        var navButtons = new[] { NavDashboard, NavKegiatan, NavEditor, NavGenerator, NavPajak, NavBku, NavImport, NavMaster };
+        var navButtons = new[] { NavDashboard, NavSiltap, NavKegiatan, NavEditor, NavGenerator, NavPajak, NavBku, NavImport, NavMaster };
         foreach (var b in navButtons)
         {
             b.Background = Brushes.Transparent;
@@ -127,6 +139,11 @@ public partial class MainWindow : Window
                 PageDashboard.Visibility = Visibility.Visible;
                 Highlight(NavDashboard, "Dashboard Ringkasan", "Pantau realisasi SPJ, kewajiban pajak desa, dan saldo kas BKU secara cepat");
                 RefreshDashboard();
+                break;
+            case "Siltap":
+                PageSiltap.Visibility = Visibility.Visible;
+                Highlight(NavSiltap, "Input Siltap & Tunjangan (RAB Rinci)", "Kelola RAB Rinci Siltap/Tunjangan ala Siskeudes, import PDF Siskeudes, cetak RAB, & buat SPJ bulanan");
+                RefreshSiltapView();
                 break;
             case "Kegiatan":
                 PageKegiatan.Visibility = Visibility.Visible;
@@ -1148,6 +1165,506 @@ public partial class MainWindow : Window
         }
     }
 
+    // ==================== INPUT SILTAP & TUNJANGAN (RAB RINCI) ====================
+
+    private void RefreshSiltapView()
+    {
+        if (!_isInitialized || GridSiltap is null) return;
+        _isLoadingSiltap = true;
+
+        _siltapHeader = _db.GetSiltapRabHeader();
+        _allSiltapItems = _db.GetAllSiltapRabRinci();
+
+        SiltapTxtKodeKeg.Text = _siltapHeader.KodeKegiatan;
+        SiltapTxtNamaKeg.Text = _siltapHeader.NamaKegiatan;
+        SiltapTxtBidang.Text = _siltapHeader.Bidang;
+        SiltapTxtSubBidang.Text = _siltapHeader.SubBidang;
+        SiltapTxtWaktu.Text = _siltapHeader.WaktuPelaksanaan;
+        SiltapTxtOutput.Text = _siltapHeader.OutputKeluaran;
+        SiltapTxtPka.Text = string.IsNullOrWhiteSpace(_siltapHeader.NamaPka) ? _profil.NamaPkaDefault : _siltapHeader.NamaPka;
+
+        var prevRekKode = (SiltapCmbRekening.SelectedItem as RekeningSiltapOption)?.Kode;
+        var opts = SiltapRabService.GetStandardRekeningOptions().ToList();
+        foreach (var g in _allSiltapItems.GroupBy(x => x.KodeRekening))
+        {
+            if (!opts.Any(o => o.Kode.Equals(g.Key, StringComparison.OrdinalIgnoreCase)))
+                opts.Add(new RekeningSiltapOption(g.Key, g.First().NamaRekening));
+        }
+        opts.Add(new RekeningSiltapOption("SEMUA", "Semua Rekening Siltap & Tunjangan (Gabungan)"));
+        _siltapRekeningOptions = opts;
+
+        SiltapCmbRekening.ItemsSource = _siltapRekeningOptions;
+        SiltapCmbRekening.SelectedItem = prevRekKode is not null
+            ? _siltapRekeningOptions.FirstOrDefault(o => o.Kode == prevRekKode) ?? _siltapRekeningOptions[0]
+            : _siltapRekeningOptions[0];
+
+        _isLoadingSiltap = false;
+        ApplySiltapRekeningFilter();
+    }
+
+    private RekeningSiltapOption GetSelectedSiltapRekening() =>
+        SiltapCmbRekening?.SelectedItem as RekeningSiltapOption
+        ?? new RekeningSiltapOption("5.1.2.01.", "Penghasilan Tetap Perangkat Desa");
+
+    private void ApplySiltapRekeningFilter()
+    {
+        if (!_isInitialized || GridSiltap is null) return;
+        var selRek = GetSelectedSiltapRekening();
+
+        var filtered = selRek.Kode == "SEMUA"
+            ? _allSiltapItems
+            : _allSiltapItems.Where(x => x.KodeRekening.Equals(selRek.Kode, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        GridSiltap.ItemsSource = filtered;
+
+        var subSemula = filtered.Sum(x => x.AnggaranSemula);
+        var grandSemula = _allSiltapItems.Sum(x => x.AnggaranSemula);
+        TxtSiltapSubtotalRek.Text = $"Subtotal Rekening: Rp {subSemula.ToString("#,##0.00", FormatHelper.IdCulture)}";
+        TxtSiltapGrandTotal.Text = $"Total Semua Rekening: Rp {grandSemula.ToString("#,##0.00", FormatHelper.IdCulture)}";
+
+        SetSiltapFormMode(editing: false);
+        if (filtered.Count > 0)
+        {
+            GridSiltap.SelectedIndex = 0;
+            PopulateSiltapForm(filtered[0]);
+        }
+        else
+        {
+            ClearSiltapForm(selRek.Kode == "SEMUA" ? "5.1.2.01." : selRek.Kode);
+        }
+    }
+
+    private void SiltapCmbRekening_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isInitialized || _isLoadingSiltap) return;
+        ApplySiltapRekeningFilter();
+    }
+
+    private void GridSiltap_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isInitialized || _isLoadingSiltap || _isSiltapEditing) return;
+        if (GridSiltap.SelectedItem is SiltapRabRinci item)
+            PopulateSiltapForm(item);
+    }
+
+    private void PopulateSiltapForm(SiltapRabRinci item)
+    {
+        _isLoadingSiltap = true;
+        _siltapEditingId = item.Id;
+        TxtSiltapNoUrut.Text = item.NoUrut;
+        TxtSiltapUraian.Text = item.Uraian;
+        TxtSiltapCharCount.Text = $"{item.Uraian.Length}/50 Chr";
+        TxtSiltapNamaPerangkat.Text = item.NamaPerangkat;
+        TxtSiltapVol.Text = item.JumlahSatuan.ToString("0.##", CultureInfo.InvariantCulture);
+        TxtSiltapSatuan.Text = item.Satuan;
+        TxtSiltapHarga.Text = item.HargaSatuan.ToString("#,##0", FormatHelper.IdCulture);
+
+        bool bedaPak = item.JumlahSatuanPak != item.JumlahSatuan || item.HargaSatuanPak != item.HargaSatuan;
+        ChkSiltapModePak.IsChecked = bedaPak;
+        PanelSiltapPakInputs.Visibility = bedaPak ? Visibility.Visible : Visibility.Collapsed;
+        TxtSiltapVolPak.Text = item.JumlahSatuanPak.ToString("0.##", CultureInfo.InvariantCulture);
+        TxtSiltapHargaPak.Text = item.HargaSatuanPak.ToString("#,##0", FormatHelper.IdCulture);
+
+        foreach (ComboBoxItem ci in CmbSiltapSumber.Items)
+        {
+            if (string.Equals(ci.Tag?.ToString(), item.SumberDanaKode, StringComparison.OrdinalIgnoreCase))
+            {
+                CmbSiltapSumber.SelectedItem = ci;
+                break;
+            }
+        }
+        _isLoadingSiltap = false;
+        RecalcSiltapFormSummary();
+    }
+
+    private void ClearSiltapForm(string kodeRekening)
+    {
+        _isLoadingSiltap = true;
+        _siltapEditingId = 0;
+        TxtSiltapNoUrut.Text = _db.GetNextNoUrutSiltap(kodeRekening);
+        TxtSiltapUraian.Text = "";
+        TxtSiltapCharCount.Text = "0/50 Chr";
+        TxtSiltapNamaPerangkat.Text = "";
+        TxtSiltapVol.Text = "12";
+        TxtSiltapSatuan.Text = "Bulan";
+        TxtSiltapHarga.Text = kodeRekening.StartsWith("5.1.2.02") ? "288.000" : "2.250.000";
+        ChkSiltapModePak.IsChecked = false;
+        PanelSiltapPakInputs.Visibility = Visibility.Collapsed;
+        TxtSiltapVolPak.Text = "12";
+        TxtSiltapHargaPak.Text = TxtSiltapHarga.Text;
+        CmbSiltapSumber.SelectedIndex = 0;
+        _isLoadingSiltap = false;
+        RecalcSiltapFormSummary();
+    }
+
+    private void SetSiltapFormMode(bool editing, string statusText = "Mode: Lihat")
+    {
+        _isSiltapEditing = editing;
+        TxtSiltapNoUrut.IsEnabled = editing;
+        TxtSiltapUraian.IsEnabled = editing;
+        TxtSiltapNamaPerangkat.IsEnabled = editing;
+        TxtSiltapVol.IsEnabled = editing;
+        TxtSiltapSatuan.IsEnabled = editing;
+        TxtSiltapHarga.IsEnabled = editing;
+        TxtSiltapVolPak.IsEnabled = editing;
+        TxtSiltapHargaPak.IsEnabled = editing;
+        ChkSiltapModePak.IsEnabled = editing;
+        CmbSiltapSumber.IsEnabled = editing;
+
+        BtnSiltapTambah.IsEnabled = !editing;
+        BtnSiltapUbah.IsEnabled = !editing;
+        BtnSiltapHapus.IsEnabled = !editing;
+        BtnSiltapBatal.IsEnabled = editing;
+        BtnSiltapSimpan.IsEnabled = editing;
+        TxtSiltapFormStatus.Text = statusText;
+    }
+
+    private void TxtSiltapUraian_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_isInitialized || TxtSiltapCharCount is null) return;
+        TxtSiltapCharCount.Text = $"{TxtSiltapUraian.Text.Length}/50 Chr";
+    }
+
+    private void ChkSiltapModePak_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_isInitialized || PanelSiltapPakInputs is null) return;
+        var isPak = ChkSiltapModePak.IsChecked == true;
+        PanelSiltapPakInputs.Visibility = isPak ? Visibility.Visible : Visibility.Collapsed;
+        if (isPak && !_isLoadingSiltap)
+        {
+            TxtSiltapVolPak.Text = TxtSiltapVol.Text;
+            TxtSiltapHargaPak.Text = TxtSiltapHarga.Text;
+        }
+        RecalcSiltapFormSummary();
+    }
+
+    private void SiltapCalcInput_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_isInitialized || _isLoadingSiltap) return;
+        RecalcSiltapFormSummary();
+    }
+
+    private void RecalcSiltapFormSummary()
+    {
+        if (!_isInitialized || TxtSiltapSumAnggaran is null) return;
+        var vol = ParseDecimal(TxtSiltapVol.Text);
+        var hrg = ParseRupiahInput(TxtSiltapHarga.Text);
+        var anggaran = Math.Round(vol * hrg, 0, MidpointRounding.AwayFromZero);
+
+        decimal pak;
+        if (ChkSiltapModePak.IsChecked == true)
+        {
+            var volPak = ParseDecimal(TxtSiltapVolPak.Text);
+            var hrgPak = ParseRupiahInput(TxtSiltapHargaPak.Text);
+            pak = Math.Round(volPak * hrgPak, 0, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            pak = anggaran;
+        }
+
+        var selisih = pak - anggaran;
+        TxtSiltapSumAnggaran.Text = anggaran.ToString("#,##0.00", FormatHelper.IdCulture);
+        TxtSiltapSumPak.Text = pak.ToString("#,##0.00", FormatHelper.IdCulture);
+        TxtSiltapSumSelisih.Text = selisih.ToString("#,##0.00", FormatHelper.IdCulture);
+    }
+
+    private void BtnToggleSiltapMeta_Click(object sender, RoutedEventArgs e)
+    {
+        var show = PanelSiltapMeta.Visibility != Visibility.Visible;
+        PanelSiltapMeta.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        BtnToggleSiltapMeta.Content = show ? "Detail RAB ▴" : "Detail RAB ▾";
+    }
+
+    private void BtnSaveSiltapHeader_Click(object sender, RoutedEventArgs e)
+    {
+        SaveCurrentSiltapHeader();
+        MessageBox.Show("Informasi Header RAB Siltap berhasil disimpan.", "Berhasil", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void SaveCurrentSiltapHeader()
+    {
+        _siltapHeader.KodeKegiatan = SiltapTxtKodeKeg.Text.Trim();
+        _siltapHeader.NamaKegiatan = SiltapTxtNamaKeg.Text.Trim();
+        _siltapHeader.Bidang = SiltapTxtBidang.Text.Trim();
+        _siltapHeader.SubBidang = SiltapTxtSubBidang.Text.Trim();
+        _siltapHeader.WaktuPelaksanaan = SiltapTxtWaktu.Text.Trim();
+        _siltapHeader.OutputKeluaran = SiltapTxtOutput.Text.Trim();
+        _siltapHeader.NamaPka = SiltapTxtPka.Text.Trim();
+        _db.SaveSiltapRabHeader(_siltapHeader);
+    }
+
+    private void BtnSiltapTambah_Click(object sender, RoutedEventArgs e)
+    {
+        var rek = GetSelectedSiltapRekening();
+        if (rek.Kode == "SEMUA")
+        {
+            MessageBox.Show("Pilih salah satu rekening spesifik terlebih dahulu (misal 5.1.2.01. atau 5.1.2.02.) sebelum menambah rincian.",
+                "Pilih Rekening", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        ClearSiltapForm(rek.Kode);
+        SetSiltapFormMode(editing: true, statusText: $"Mode: Tambah Baru ({rek.Kode})");
+        TxtSiltapUraian.Focus();
+    }
+
+    private void BtnSiltapUbah_Click(object sender, RoutedEventArgs e)
+    {
+        if (GridSiltap.SelectedItem is not SiltapRabRinci item)
+        {
+            MessageBox.Show("Pilih salah satu baris rincian Siltap terlebih dahulu.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        PopulateSiltapForm(item);
+        SetSiltapFormMode(editing: true, statusText: $"Mode: Ubah No. {item.NoUrut}");
+        TxtSiltapUraian.Focus();
+    }
+
+    private void BtnSiltapBatal_Click(object sender, RoutedEventArgs e)
+    {
+        SetSiltapFormMode(editing: false);
+        if (GridSiltap.SelectedItem is SiltapRabRinci item)
+            PopulateSiltapForm(item);
+    }
+
+    private void BtnSiltapSimpan_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(TxtSiltapUraian.Text))
+        {
+            MessageBox.Show("Uraian rincian Siltap wajib diisi.", "Validasi", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SaveCurrentSiltapHeader();
+
+        var existing = _siltapEditingId > 0 ? _allSiltapItems.FirstOrDefault(x => x.Id == _siltapEditingId) : null;
+        var selRek = GetSelectedSiltapRekening();
+        var kodeRek = existing is not null ? existing.KodeRekening : (selRek.Kode == "SEMUA" ? "5.1.2.01." : selRek.Kode);
+        var namaRek = existing is not null ? existing.NamaRekening : (selRek.Kode == "SEMUA" ? "Penghasilan Tetap Perangkat Desa" : selRek.Nama);
+
+        var vol = ParseDecimal(TxtSiltapVol.Text);
+        var hrg = ParseRupiahInput(TxtSiltapHarga.Text);
+        var isPak = ChkSiltapModePak.IsChecked == true;
+        var volPak = isPak ? ParseDecimal(TxtSiltapVolPak.Text) : vol;
+        var hrgPak = isPak ? ParseRupiahInput(TxtSiltapHargaPak.Text) : hrg;
+        var sumberKode = (CmbSiltapSumber.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ADD";
+
+        var noUrut = TxtSiltapNoUrut.Text.Trim();
+        if (int.TryParse(noUrut, out var noInt)) noUrut = noInt.ToString("00");
+        if (string.IsNullOrWhiteSpace(noUrut)) noUrut = _db.GetNextNoUrutSiltap(kodeRek);
+
+        var entity = new SiltapRabRinci
+        {
+            Id = _siltapEditingId,
+            KodeRekening = kodeRek,
+            NamaRekening = namaRek,
+            NoUrut = noUrut,
+            Uraian = TxtSiltapUraian.Text.Trim(),
+            NamaPerangkat = TxtSiltapNamaPerangkat.Text.Trim(),
+            SumberDanaKode = sumberKode,
+            JumlahSatuan = vol,
+            Satuan = string.IsNullOrWhiteSpace(TxtSiltapSatuan.Text) ? "Bulan" : TxtSiltapSatuan.Text.Trim(),
+            HargaSatuan = hrg,
+            JumlahSatuanPak = volPak,
+            HargaSatuanPak = hrgPak
+        };
+
+        _db.SaveSiltapRabRinci(entity);
+        SetSiltapFormMode(editing: false);
+        RefreshSiltapView();
+    }
+
+    private void BtnSiltapHapus_Click(object sender, RoutedEventArgs e)
+    {
+        if (GridSiltap.SelectedItem is not SiltapRabRinci item)
+        {
+            MessageBox.Show("Pilih baris rincian Siltap yang ingin dihapus.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show($"Hapus rincian No. {item.NoUrut} \"{item.Uraian}\"?", "Konfirmasi Hapus",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        _db.DeleteSiltapRabRinci(item.Id);
+        RefreshSiltapView();
+    }
+
+    private void BtnImportSiltapPdf_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Pilih File PDF RAB / Perubahan RAB Siltap dari Siskeudes",
+            Filter = "PDF Siskeudes (*.pdf)|*.pdf"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            var parsed = SiltapRabService.ParseFromSiskeudesPdf(dlg.FileName);
+            if (parsed.Items.Count == 0)
+            {
+                MessageBox.Show("Tidak ditemukan baris rincian RAB Siltap pada file PDF tersebut. Pastikan PDF adalah hasil cetak RAB / Perubahan RAB dari Siskeudes.",
+                    "Import PDF Siskeudes", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var rekCount = parsed.Items.Select(i => i.KodeRekening).Distinct().Count();
+            var total = parsed.Items.Sum(i => i.AnggaranSemula);
+            var infoDesa = string.IsNullOrWhiteSpace(parsed.NamaDesaTerdeteksi) ? "" : $"\nDesa terdeteksi: {parsed.NamaDesaTerdeteksi}";
+            var confirm = MessageBox.Show(
+                $"Berhasil membaca PDF Siskeudes!{infoDesa}\n" +
+                $"• Kegiatan: {parsed.Header.KodeKegiatan} {parsed.Header.NamaKegiatan}\n" +
+                $"• Jumlah Rekening: {rekCount} rekening\n" +
+                $"• Jumlah Rincian: {parsed.Items.Count} baris\n" +
+                $"• Total Anggaran: {FormatHelper.Rupiah(total)}\n\n" +
+                $"Ganti seluruh data RAB Siltap saat ini dengan hasil import PDF ini?\n" +
+                $"(Pilih 'No' untuk menambahkan tanpa menghapus data lama, atau 'Cancel' untuk batal.)",
+                "Konfirmasi Import PDF Siskeudes",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            if (confirm == MessageBoxResult.Cancel) return;
+
+            _db.SaveSiltapRabHeader(parsed.Header);
+            if (confirm == MessageBoxResult.Yes)
+            {
+                _db.ReplaceAllSiltapRabRinci(parsed.Items);
+            }
+            else
+            {
+                foreach (var it in parsed.Items)
+                    _db.SaveSiltapRabRinci(it);
+            }
+
+            // Opsional sinkron nama desa & tahun jika terdeteksi dan berbeda
+            if (!string.IsNullOrWhiteSpace(parsed.NamaDesaTerdeteksi) &&
+                !parsed.NamaDesaTerdeteksi.Equals(_profil.NamaDesa, StringComparison.OrdinalIgnoreCase))
+            {
+                if (MessageBox.Show($"Nama desa di PDF adalah \"{parsed.NamaDesaTerdeteksi}\". Perbarui Profil Desa di aplikasi agar sesuai dengan PDF ini?",
+                    "Sinkron Nama Desa", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                {
+                    _profil.NamaDesa = parsed.NamaDesaTerdeteksi;
+                    if (parsed.TahunAnggaranTerdeteksi.HasValue)
+                        _profil.TahunAnggaran = parsed.TahunAnggaranTerdeteksi.Value;
+                    _db.SaveProfilDesa(_profil);
+                }
+            }
+
+            ReloadAllData();
+            MessageBox.Show($"Berhasil mengimport {parsed.Items.Count} baris rincian Siltap/Tunjangan dari PDF Siskeudes!",
+                "Import Berhasil", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Gagal membaca PDF Siskeudes: {ex.Message}", "Error Import PDF", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnSiltapCetakPdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_allSiltapItems.Count == 0)
+        {
+            MessageBox.Show("Belum ada data rincian Siltap untuk dicetak.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        SaveCurrentSiltapHeader();
+
+        var isPak = ChkSiltapCetakPak.IsChecked == true;
+        var dlg = new SaveFileDialog
+        {
+            Title = "Simpan RAB Siltap & Tunjangan PDF (Format Siskeudes)",
+            Filter = "PDF Document (*.pdf)|*.pdf",
+            FileName = $"RAB_Siltap_{FormatHelper.SanitizeFileName(_profil.NamaDesa)}_TA{_profil.TahunAnggaran}.pdf"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            SiltapRabService.GenerateSiltapRabPdf(dlg.FileName, _profil, _siltapHeader, _allSiltapItems, isPak, JenisKertas.F4);
+            if (MessageBox.Show("File PDF RAB Siltap (format Siskeudes) berhasil dibuat!\nBuka file PDF sekarang?",
+                "Cetak RAB Berhasil", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            {
+                Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Gagal mencetak RAB PDF: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnExportSiltapExcel_Click(object sender, RoutedEventArgs e)
+    {
+        if (_allSiltapItems.Count == 0)
+        {
+            MessageBox.Show("Belum ada data rincian Siltap untuk diexport.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        SaveCurrentSiltapHeader();
+
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export RAB Siltap & Tunjangan ke Excel",
+            Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+            FileName = $"RAB_Siltap_{FormatHelper.SanitizeFileName(_profil.NamaDesa)}_TA{_profil.TahunAnggaran}.xlsx"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            SiltapRabService.ExportSiltapRabExcel(dlg.FileName, _profil, _siltapHeader, _allSiltapItems);
+            if (MessageBox.Show("Export Excel RAB Siltap berhasil!\nBuka file sekarang?",
+                "Export Berhasil", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            {
+                Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Gagal export Excel: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnBuatSpjSiltap_Click(object sender, RoutedEventArgs e)
+    {
+        if (_allSiltapItems.Count == 0)
+        {
+            MessageBox.Show("Belum ada data rincian Siltap untuk dijadikan SPJ.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        SaveCurrentSiltapHeader();
+
+        var selRek = GetSelectedSiltapRekening();
+        var aktifItems = selRek.Kode == "SEMUA"
+            ? _allSiltapItems
+            : _allSiltapItems.Where(x => x.KodeRekening.Equals(selRek.Kode, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        var dlg = new BuatSpjSiltapDialog(selRek.Display, aktifItems, _allSiltapItems, _profil.TahunAnggaran) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+
+        var chosenItems = dlg.GunakanSemuaRekening ? _allSiltapItems : aktifItems;
+        var spj = SiltapRabService.BuildMonthlySpjKegiatan(
+            _profil,
+            _siltapHeader,
+            chosenItems,
+            dlg.PeriodeBulan,
+            dlg.JumlahBulan,
+            dlg.TanggalPencairan,
+            _allKegiatan.Count + 1);
+
+        var savedId = _db.SaveKegiatan(spj);
+        _db.SyncKegiatanToKas(_db.GetKegiatanById(savedId)!);
+        ReloadAllData();
+
+        SwitchPage("Generator");
+        var match = _allKegiatan.FirstOrDefault(x => x.Id == savedId);
+        if (match is not null) GenCmbKegiatan.SelectedItem = match;
+        GenCmbPreviewDoc.SelectedIndex = (int)JenisDokumenSpj.DaftarHonorHok;
+
+        MessageBox.Show($"SPJ Pencairan Siltap ({dlg.PeriodeBulan}) berhasil dibuat & dicatat ke BKU!\nSilakan cetak/export Kwitansi & Daftar Penerimaan Siltap di layar Generator.",
+            "SPJ Siltap Siap Cetak", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     // ==================== AUTO-UPDATE CHECK ====================
 
     private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
@@ -1202,5 +1719,14 @@ public partial class MainWindow : Window
         if (decimal.TryParse(s, NumberStyles.Any, FormatHelper.IdCulture, out val))
             return val;
         return 0m;
+    }
+
+    private static decimal ParseRupiahInput(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return 0m;
+        var s = raw.Trim().Replace("Rp", "", StringComparison.OrdinalIgnoreCase).Replace(" ", "");
+        // Format Indonesia: titik pemisah ribuan (2.250.000 atau 2.250.000,00), koma desimal
+        var normalized = s.Replace(".", "").Replace(",", ".");
+        return decimal.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out var val) ? val : 0m;
     }
 }

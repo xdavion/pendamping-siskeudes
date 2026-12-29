@@ -130,4 +130,75 @@ public class CoreEngineTests
     {
         Assert.Equal(expectedNewer, AppUpdaterService.IsNewerVersion(remote, current));
     }
+
+    [Fact]
+    public void SiltapRab_PdfImport_Database_Export_And_MonthlySpj_WorkCleanly()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "PendampingSiskiu_SiltapTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var dbPath = Path.Combine(tempDir, "siltap_test.db");
+            var db = new DatabaseService(dbPath);
+            var profil = db.GetProfilDesa();
+
+            // Default seed should exist
+            var seeded = db.GetAllSiltapRabRinci();
+            Assert.True(seeded.Count >= 14);
+
+            // Parse the real Siskeudes PDF if available on machine
+            const string samplePdf = @"D:\PROGRAM\SiskeudesBot\data siskiudes pdf\data siltap perangkat desa.pdf";
+            List<SiltapRabRinci> activeItems;
+            SiltapRabHeader header;
+            if (File.Exists(samplePdf))
+            {
+                var parsed = SiltapRabService.ParseFromSiskeudesPdf(samplePdf);
+                Assert.Equal("DESA JATIGUWI", parsed.NamaDesaTerdeteksi);
+                Assert.Equal(2026, parsed.TahunAnggaranTerdeteksi);
+                Assert.Equal(20, parsed.Items.Count);
+                Assert.Equal(273_000_000m, parsed.Items.Where(x => x.KodeRekening == "5.1.2.01.").Sum(x => x.AnggaranSemula));
+                Assert.Equal(35_712_000m, parsed.Items.Where(x => x.KodeRekening == "5.1.2.02.").Sum(x => x.AnggaranSemula));
+                Assert.Equal(308_712_000m, parsed.Items.Sum(x => x.AnggaranSemula));
+
+                db.SaveSiltapRabHeader(parsed.Header);
+                db.ReplaceAllSiltapRabRinci(parsed.Items);
+                activeItems = db.GetAllSiltapRabRinci();
+                header = db.GetSiltapRabHeader();
+                Assert.Equal(20, activeItems.Count);
+            }
+            else
+            {
+                activeItems = seeded;
+                header = db.GetSiltapRabHeader();
+            }
+
+            // Export PDF (Format Perubahan 9 Kolom & Format Awal 5 Kolom)
+            var pdfPak = Path.Combine(tempDir, "rab_siltap_pak.pdf");
+            SiltapRabService.GenerateSiltapRabPdf(pdfPak, profil, header, activeItems, isPerubahanFormat: true, JenisKertas.F4);
+            Assert.Equal("%PDF", Encoding.ASCII.GetString(File.ReadAllBytes(pdfPak), 0, 4));
+
+            var pdfAwal = Path.Combine(tempDir, "rab_siltap_awal.pdf");
+            SiltapRabService.GenerateSiltapRabPdf(pdfAwal, profil, header, activeItems, isPerubahanFormat: false, JenisKertas.A4);
+            Assert.Equal("%PDF", Encoding.ASCII.GetString(File.ReadAllBytes(pdfAwal), 0, 4));
+
+            // Export Excel
+            var xlsxPath = Path.Combine(tempDir, "rab_siltap.xlsx");
+            SiltapRabService.ExportSiltapRabExcel(xlsxPath, profil, header, activeItems);
+            Assert.True(new FileInfo(xlsxPath).Length > 3000);
+
+            // Convert 1-month Siltap (5.1.2.01.) into SPJ Kegiatan
+            var siltapOnly = activeItems.Where(x => x.KodeRekening == "5.1.2.01.").ToList();
+            var spj = SiltapRabService.BuildMonthlySpjKegiatan(profil, header, siltapOnly, "Januari 2026", 1m, new DateTime(2026, 1, 28), 3);
+            Assert.Equal(siltapOnly.Count, spj.PenerimaHonors.Count);
+            Assert.Equal(siltapOnly.Sum(x => x.HargaSatuan), spj.TotalBruto);
+
+            var savedId = db.SaveKegiatan(spj);
+            Assert.True(savedId > 0);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
 }

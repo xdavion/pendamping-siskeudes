@@ -41,6 +41,7 @@
                     <StackPanel>
                         <TextBlock Text="MENU UTAMA" Foreground="#64748B" FontSize="10.5" FontWeight="SemiBold" Margin="18,6,0,6"/>
                         <Button x:Name="NavDashboard" Content="  Dashboard Ringkasan" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Dashboard"/>
+                        <Button x:Name="NavSiltap" Content="  Input Siltap (RAB Rinci)" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Siltap"/>
                         <Button x:Name="NavKegiatan" Content="  Daftar Kegiatan &amp; SPJ" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Kegiatan"/>
                         <Button x:Name="NavEditor" Content="  Input / Edit Kegiatan" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Editor"/>
                         <Button x:Name="NavGenerator" Content="  Generator 7 Berkas SPJ" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Generator"/>
@@ -1083,6 +1084,263 @@
                         </Grid>
                     </TabItem>
                 </TabControl>
+
+                <!-- ==================== 9. INPUT SILTAP & TUNJANGAN (RAB RINCI SISKEUDES) ==================== -->
+                <Grid x:Name="PageSiltap" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- HEADER KEGIATAN & REKENING (PERSIS SISKEUDES) -->
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="14,12">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                                        <TextBlock Text="Kegiatan" Width="76" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center"/>
+                                        <TextBlock Text=":" Width="12" Foreground="#475569" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="SiltapTxtKodeKeg" Width="72" Text="1.1.02." Margin="0,0,6,0" ToolTip="Kode Kegiatan"/>
+                                        <TextBox x:Name="SiltapTxtNamaKeg" Width="430" Text="Penyediaan Penghasilan Tetap dan Tunjangan Perangkat Desa"/>
+                                        <Button x:Name="BtnToggleSiltapMeta" Content="Detail RAB ▾" Style="{StaticResource SecondaryButton}" Padding="9,5" FontSize="11.5" Margin="8,0,0,0" Click="BtnToggleSiltapMeta_Click"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Rekening" Width="76" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center"/>
+                                        <TextBlock Text=":" Width="12" Foreground="#475569" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="SiltapCmbRekening" Width="375" DisplayMemberPath="Display" SelectionChanged="SiltapCmbRekening_SelectionChanged"/>
+                                        <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6" Padding="10,4" Margin="10,0,0,0">
+                                            <TextBlock x:Name="TxtSiltapSubtotalRek" Text="Subtotal Rekening: Rp 0,00" FontWeight="Bold" FontSize="12" Foreground="#0F766E"/>
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- Total & Quick Actions -->
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtSiltapGrandTotal" Text="Total Semua Rekening: Rp 0,00" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Right" Margin="0,0,0,6"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="Import PDF Siskeudes" Style="{StaticResource BlueButton}" Padding="10,6" FontSize="12" Margin="0,0,6,0" Click="BtnImportSiltapPdf_Click"/>
+                                        <Button Content="Export Excel" Style="{StaticResource SecondaryButton}" Padding="10,6" FontSize="12" Margin="0,0,6,0" Click="BtnExportSiltapExcel_Click"/>
+                                        <Button Content="Buat SPJ Bulanan →" Style="{StaticResource PrimaryButton}" Padding="10,6" FontSize="12" Click="BtnBuatSpjSiltap_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Collapsible Metadata RAB (Bidang, Sub Bidang, Output, PKA) -->
+                            <Border x:Name="PanelSiltapMeta" Visibility="Collapsed" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.5*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="110"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Bidang" FontSize="11" Foreground="#475569"/>
+                                        <TextBox x:Name="SiltapTxtBidang" FontSize="12"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Sub Bidang" FontSize="11" Foreground="#475569"/>
+                                        <TextBox x:Name="SiltapTxtSubBidang" FontSize="12"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Waktu" FontSize="11" Foreground="#475569"/>
+                                        <TextBox x:Name="SiltapTxtWaktu" FontSize="12"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="6">
+                                        <TextBlock Text="Output / Keluaran" FontSize="11" Foreground="#475569"/>
+                                        <TextBox x:Name="SiltapTxtOutput" FontSize="12"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="8">
+                                        <TextBlock Text="Pelaksana Kegiatan (PKA)" FontSize="11" Foreground="#475569"/>
+                                        <TextBox x:Name="SiltapTxtPka" FontSize="12"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="10" Content="Simpan Header" Style="{StaticResource PrimaryButton}" Padding="10,6" FontSize="12" VerticalAlignment="Bottom" Click="BtnSaveSiltapHeader_Click"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- TABEL RINCIAN RAB RINCI (PERSIS SISKEUDES) -->
+                    <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="10" Margin="0,0,0,10">
+                        <DataGrid x:Name="GridSiltap" IsReadOnly="True" SelectionMode="Single" SelectionChanged="GridSiltap_SelectionChanged" MouseDoubleClick="BtnSiltapUbah_Click">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="No" Binding="{Binding NoUrut}" Width="46"/>
+                                <DataGridTextColumn Header="Rekening" Binding="{Binding KodeRekening}" Width="78"/>
+                                <DataGridTextColumn Header="Uraian" Binding="{Binding Uraian}" Width="2*"/>
+                                <DataGridTextColumn Header="Nama Perangkat (SPJ)" Binding="{Binding NamaPerangkat}" Width="1.1*"/>
+                                <DataGridTextColumn Header="Sumber" Binding="{Binding SumberDanaKode}" Width="62"/>
+                                <DataGridTextColumn Header="Vol Semula" Binding="{Binding VolumeSemulaDisplay}" Width="82"/>
+                                <DataGridTextColumn Header="Harga Satuan" Binding="{Binding HargaSatuan, StringFormat={}{0:N2}}" Width="115"/>
+                                <DataGridTextColumn Header="Anggaran" Binding="{Binding AnggaranSemula, StringFormat={}{0:N2}}" Width="125"/>
+                                <DataGridTextColumn Header="AnggaranPAK" Binding="{Binding AnggaranPak, StringFormat={}{0:N2}}" Width="125"/>
+                                <DataGridTextColumn Header="Selisih PAK" Binding="{Binding SelisihPak, StringFormat={}{0:N2}}" Width="105"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+
+                    <!-- PANEL FORM INPUT RAB RINCI DI BAWAH TABEL (PERSIS FORM SISKEUDES) -->
+                    <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="14,12">
+                        <StackPanel>
+                            <!-- Mode Banner + Baris 1: Nomor Urut & Uraian (Max.50Chr) -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="95"/>
+                                    <ColumnDefinition Width="75"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="55"/>
+                                    <ColumnDefinition Width="1.6*"/>
+                                    <ColumnDefinition Width="85"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Nomor Urut" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155"/>
+                                <TextBox x:Name="TxtSiltapNoUrut" Grid.Column="1" Text="01" MaxLength="4"/>
+
+                                <TextBlock Grid.Column="3" Text="Uraian" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155"/>
+                                <TextBox x:Name="TxtSiltapUraian" Grid.Column="4" MaxLength="50" TextChanged="TxtSiltapUraian_TextChanged"/>
+                                <TextBlock x:Name="TxtSiltapCharCount" Grid.Column="5" Text="0/50 Chr" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11.5" Foreground="#64748B"/>
+
+                                <TextBox x:Name="TxtSiltapNamaPerangkat" Grid.Column="7" ToolTip="Nama lengkap perangkat desa (opsional, untuk otomatis mengisi daftar penerima gaji di SPJ)">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"/>
+                                    </TextBox.Style>
+                                </TextBox>
+                            </Grid>
+
+                            <TextBlock Text="Tip: Kolom kanan atas opsional diisi Nama Lengkap Perangkat agar otomatis muncul saat generate SPJ Daftar Penerimaan Siltap." FontSize="11" Foreground="#64748B" Margin="0,-4,0,8"/>
+
+                            <!-- Baris 2: Panel Kiri (Anggaran/Perubahan/Jumlah) & Panel Kanan ([ Rincian ]) -->
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="320"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Box Kiri: Ringkasan Anggaran -->
+                                <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="6"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="6"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Anggaran" VerticalAlignment="Center" FontSize="12.5" Foreground="#334155"/>
+                                        <TextBox x:Name="TxtSiltapSumAnggaran" Grid.Row="0" Grid.Column="1" IsReadOnly="True" Background="#E2E8F0" HorizontalContentAlignment="Right" FontWeight="SemiBold" Text="0,00"/>
+
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Perubahan (PAK)" VerticalAlignment="Center" FontSize="12.5" Foreground="#334155"/>
+                                        <TextBox x:Name="TxtSiltapSumPak" Grid.Row="2" Grid.Column="1" IsReadOnly="True" Background="#E2E8F0" HorizontalContentAlignment="Right" FontWeight="SemiBold" Text="0,00"/>
+
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Selisih / Jumlah" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F766E"/>
+                                        <TextBox x:Name="TxtSiltapSumSelisih" Grid.Row="4" Grid.Column="1" IsReadOnly="True" Background="#CCFBF1" Foreground="#0F766E" HorizontalContentAlignment="Right" FontWeight="Bold" Text="0,00"/>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Box Kanan: [ Rincian ] -->
+                                <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock Text="[ Rincian ]" FontWeight="Bold" FontSize="12" Foreground="#0F766E" VerticalAlignment="Center"/>
+                                            <CheckBox x:Name="ChkSiltapModePak" Content="Ubah nilai Perubahan / PAK secara terpisah" HorizontalAlignment="Right" FontSize="11.5" Checked="ChkSiltapModePak_Changed" Unchecked="ChkSiltapModePak_Changed"/>
+                                        </DockPanel>
+
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="85"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="16"/>
+                                                <ColumnDefinition Width="95"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Jumlah Satuan" VerticalAlignment="Center" FontSize="12.5"/>
+                                            <TextBox x:Name="TxtSiltapVol" Grid.Column="1" Text="12" HorizontalContentAlignment="Right" Foreground="#DC2626" FontWeight="SemiBold" TextChanged="SiltapCalcInput_Changed"/>
+                                            <TextBox x:Name="TxtSiltapSatuan" Grid.Column="3" Text="Bulan"/>
+                                            <TextBlock Grid.Column="5" Text="Harga Satuan" VerticalAlignment="Center" FontSize="12.5"/>
+                                            <TextBox x:Name="TxtSiltapHarga" Grid.Column="6" Text="2.250.000" HorizontalContentAlignment="Right" Foreground="#DC2626" FontWeight="SemiBold" TextChanged="SiltapCalcInput_Changed"/>
+                                        </Grid>
+
+                                        <!-- Baris Perubahan PAK (muncul jika dicentang) -->
+                                        <Grid x:Name="PanelSiltapPakInputs" Visibility="Collapsed" Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="85"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="16"/>
+                                                <ColumnDefinition Width="95"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Vol. PAK" VerticalAlignment="Center" FontSize="12" Foreground="#2563EB" FontWeight="SemiBold"/>
+                                            <TextBox x:Name="TxtSiltapVolPak" Grid.Column="1" Text="12" HorizontalContentAlignment="Right" Foreground="#2563EB" FontWeight="SemiBold" TextChanged="SiltapCalcInput_Changed"/>
+                                            <TextBlock Grid.Column="3" Text="(Menjadi)" VerticalAlignment="Center" FontSize="11.5" Foreground="#64748B"/>
+                                            <TextBlock Grid.Column="5" Text="Harga PAK" VerticalAlignment="Center" FontSize="12" Foreground="#2563EB" FontWeight="SemiBold"/>
+                                            <TextBox x:Name="TxtSiltapHargaPak" Grid.Column="6" Text="2.250.000" HorizontalContentAlignment="Right" Foreground="#2563EB" FontWeight="SemiBold" TextChanged="SiltapCalcInput_Changed"/>
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Sumberdana" VerticalAlignment="Center" FontSize="12.5"/>
+                                            <ComboBox x:Name="CmbSiltapSumber" Grid.Column="1">
+                                                <ComboBoxItem Content="Alokasi Dana Desa (ADD)" Tag="ADD" IsSelected="True"/>
+                                                <ComboBoxItem Content="Dana Desa (DDS)" Tag="DDS"/>
+                                                <ComboBoxItem Content="Pendapatan Asli Desa (PAD)" Tag="PAD"/>
+                                                <ComboBoxItem Content="Bagi Hasil Pajak &amp; Retribusi (PBH)" Tag="PBH"/>
+                                                <ComboBoxItem Content="Bantuan Keuangan Provinsi (PBP)" Tag="PBP"/>
+                                                <ComboBoxItem Content="Bantuan Keuangan Kabupaten (PBK)" Tag="PBK"/>
+                                                <ComboBoxItem Content="Lain-Lain (DLL)" Tag="DLL"/>
+                                            </ComboBox>
+                                            <TextBlock x:Name="TxtSiltapFormStatus" Grid.Column="3" Text="Mode: Lihat" VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold" Foreground="#0F766E"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Baris 3: Tombol Aksi Persis Siskeudes -->
+                            <DockPanel>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                    <Button x:Name="BtnSiltapTambah" Content="+ Tambah" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="BtnSiltapTambah_Click"/>
+                                    <Button x:Name="BtnSiltapUbah" Content="Ubah" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnSiltapUbah_Click"/>
+                                    <Button x:Name="BtnSiltapHapus" Content="Hapus" Style="{StaticResource DangerButton}" Margin="0,0,6,0" Click="BtnSiltapHapus_Click"/>
+                                    <Button x:Name="BtnSiltapBatal" Content="Batal" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnSiltapBatal_Click"/>
+                                    <Button x:Name="BtnSiltapSimpan" Content="Simpan" Style="{StaticResource BlueButton}" Margin="0,0,12,0" Click="BtnSiltapSimpan_Click"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <CheckBox x:Name="ChkSiltapCetakPak" Content="Format Perubahan RAB (9 Kolom)" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="12"/>
+                                    <Button Content="Cetak RAB PDF" Style="{StaticResource SecondaryButton}" Click="BtnSiltapCetakPdf_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
             </Grid>
         </Grid>

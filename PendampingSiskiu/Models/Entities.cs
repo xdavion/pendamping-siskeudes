@@ -239,3 +239,66 @@ public class ImportPreviewRow
     public string JenisBelanjaText { get; set; } = "Barang & Jasa";
     public string CatatanValidasi { get; set; } = "Siap import";
 }
+
+public class SiltapRabHeader
+{
+    public int Id { get; set; } = 1;
+    public string Bidang { get; set; } = "1. BIDANG PENYELENGGARAN PEMERINTAHAN DESA";
+    public string SubBidang { get; set; } = "1.1.";
+    public string KodeKegiatan { get; set; } = "1.1.02.";
+    public string NamaKegiatan { get; set; } = "Penyediaan Penghasilan Tetap dan Tunjangan Perangkat Desa";
+    public string WaktuPelaksanaan { get; set; } = "12 Bulan";
+    public string OutputKeluaran { get; set; } = "Gaji Perangkat Desa";
+    public string JenisApbdes { get; set; } = "APBDes";
+    public string NamaPka { get; set; } = "";
+}
+
+public class SiltapRabRinci
+{
+    public int Id { get; set; }
+    public string KodeRekening { get; set; } = "5.1.2.01.";
+    public string NamaRekening { get; set; } = "Penghasilan Tetap Perangkat Desa";
+    public string NoUrut { get; set; } = "01";
+    public string Uraian { get; set; } = "";
+    public string NamaPerangkat { get; set; } = "";
+    public string SumberDanaKode { get; set; } = "ADD";
+    public decimal JumlahSatuan { get; set; } = 12;
+    public string Satuan { get; set; } = "Bulan";
+    public decimal HargaSatuan { get; set; }
+    public decimal JumlahSatuanPak { get; set; } = 12;
+    public decimal HargaSatuanPak { get; set; }
+
+    public decimal AnggaranSemula => Math.Round(JumlahSatuan * HargaSatuan, 0, MidpointRounding.AwayFromZero);
+    public decimal AnggaranPak => Math.Round(JumlahSatuanPak * HargaSatuanPak, 0, MidpointRounding.AwayFromZero);
+    public decimal SelisihPak => AnggaranPak - AnggaranSemula;
+    public string VolumeSemulaDisplay => $"{JumlahSatuan:0.##} {Satuan}";
+    public string VolumePakDisplay => $"{JumlahSatuanPak:0.##} {Satuan}";
+
+    public string SumberDanaNama => SumberDanaKode.ToUpperInvariant() switch
+    {
+        "ADD" => "Alokasi Dana Desa",
+        "DDS" => "Dana Desa",
+        "PAD" => "Pendapatan Asli Desa",
+        "PBH" => "Bagi Hasil Pajak dan Retribusi",
+        "PBP" => "Bantuan Keuangan Provinsi",
+        "PBK" => "Bantuan Keuangan Kabupaten",
+        _ => "Lain-Lain"
+    };
+
+    public static string KodeFromSumberNama(string text)
+    {
+        var t = (text ?? "").Trim().ToUpperInvariant();
+        if (t.StartsWith("ADD") || t.Contains("ALOKASI DANA DESA")) return "ADD";
+        if (t.StartsWith("DDS") || t.Contains("DANA DESA")) return "DDS";
+        if (t.StartsWith("PAD") || t.Contains("PENDAPATAN ASLI")) return "PAD";
+        if (t.StartsWith("PBH") || t.Contains("BAGI HASIL")) return "PBH";
+        if (t.StartsWith("PBP") || t.Contains("PROVINSI")) return "PBP";
+        if (t.StartsWith("PBK") || t.Contains("KABUPATEN")) return "PBK";
+        return string.IsNullOrWhiteSpace(t) ? "ADD" : t.Length <= 4 ? t : "DLL";
+    }
+}
+
+public sealed record RekeningSiltapOption(string Kode, string Nama)
+{
+    public string Display => $"{Kode} {Nama}";
+}

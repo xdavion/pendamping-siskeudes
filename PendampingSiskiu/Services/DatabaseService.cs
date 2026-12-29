@@ -170,6 +170,33 @@ public sealed class DatabaseService
                 KegiatanId INTEGER NULL,
                 FOREIGN KEY (KegiatanId) REFERENCES KegiatanSpj(Id) ON DELETE SET NULL
             );
+
+            CREATE TABLE IF NOT EXISTS SiltapRabHeader (
+                Id INTEGER PRIMARY KEY CHECK (Id = 1),
+                Bidang TEXT NOT NULL,
+                SubBidang TEXT NOT NULL,
+                KodeKegiatan TEXT NOT NULL,
+                NamaKegiatan TEXT NOT NULL,
+                WaktuPelaksanaan TEXT NOT NULL,
+                OutputKeluaran TEXT NOT NULL,
+                JenisApbdes TEXT NOT NULL,
+                NamaPka TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS SiltapRabRinci (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                KodeRekening TEXT NOT NULL,
+                NamaRekening TEXT NOT NULL,
+                NoUrut TEXT NOT NULL,
+                Uraian TEXT NOT NULL,
+                NamaPerangkat TEXT NOT NULL,
+                SumberDanaKode TEXT NOT NULL,
+                JumlahSatuan REAL NOT NULL,
+                Satuan TEXT NOT NULL,
+                HargaSatuan REAL NOT NULL,
+                JumlahSatuanPak REAL NOT NULL,
+                HargaSatuanPak REAL NOT NULL
+            );
             """;
         cmd.ExecuteNonQuery();
     }
@@ -353,6 +380,50 @@ public sealed class DatabaseService
 
             SyncKegiatanToKas(GetKegiatanById(id1)!);
             SyncKegiatanToKas(GetKegiatanById(id2)!);
+        }
+
+        check.CommandText = "SELECT COUNT(*) FROM SiltapRabHeader;";
+        if (Convert.ToInt32(check.ExecuteScalar()) == 0)
+        {
+            SaveSiltapRabHeader(new SiltapRabHeader());
+        }
+
+        check.CommandText = "SELECT COUNT(*) FROM SiltapRabRinci;";
+        if (Convert.ToInt32(check.ExecuteScalar()) == 0)
+        {
+            var defaultSiltap = new[]
+            {
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "01", "Penghasilan Tetap Sekretaris Desa", 2_500_000m),
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "02", "Penghasilan Tetap Kaur Tata Usaha dan Umum", 2_250_000m),
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "03", "Penghasilan Tetap Kaur Keuangan", 2_250_000m),
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "04", "Penghasilan Tetap Kaur Perencanaan", 2_250_000m),
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "05", "Penghasilan Tetap Kasi Pemerintahan", 2_250_000m),
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "06", "Penghasilan Tetap Kasi Kesejahteraan", 2_250_000m),
+                ("5.1.2.01.", "Penghasilan Tetap Perangkat Desa", "07", "Penghasilan Tetap Kasi Pelayanan", 2_250_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "01", "Sekretaris Desa", 384_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "02", "Kaur Tata Usaha dan Umum", 288_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "03", "Kaur Keuangan", 288_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "04", "Kaur Perencanaan", 288_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "05", "Kasi Pemerintahan", 288_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "06", "Kasi Kesejahteraan", 288_000m),
+                ("5.1.2.02.", "Tunjangan Perangkat Desa", "07", "Kasi Pelayanan", 288_000m)
+            };
+            foreach (var (rek, nrek, no, ur, hrg) in defaultSiltap)
+            {
+                SaveSiltapRabRinci(new SiltapRabRinci
+                {
+                    KodeRekening = rek,
+                    NamaRekening = nrek,
+                    NoUrut = no,
+                    Uraian = ur,
+                    SumberDanaKode = "ADD",
+                    JumlahSatuan = 12,
+                    Satuan = "Bulan",
+                    HargaSatuan = hrg,
+                    JumlahSatuanPak = 12,
+                    HargaSatuanPak = hrg
+                });
+            }
         }
     }
 
@@ -986,6 +1057,193 @@ public sealed class DatabaseService
     public void BackupDatabase(string targetPath)
     {
         File.Copy(DatabasePath, targetPath, overwrite: true);
+    }
+
+    // ==================== SILTAP & TUNJANGAN (RAB RINCI) ====================
+
+    public SiltapRabHeader GetSiltapRabHeader()
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM SiltapRabHeader WHERE Id = 1;";
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return new SiltapRabHeader();
+        return new SiltapRabHeader
+        {
+            Id = r.GetInt32(0),
+            Bidang = r.GetString(1),
+            SubBidang = r.GetString(2),
+            KodeKegiatan = r.GetString(3),
+            NamaKegiatan = r.GetString(4),
+            WaktuPelaksanaan = r.GetString(5),
+            OutputKeluaran = r.GetString(6),
+            JenisApbdes = r.GetString(7),
+            NamaPka = r.GetString(8)
+        };
+    }
+
+    public void SaveSiltapRabHeader(SiltapRabHeader h)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO SiltapRabHeader (Id, Bidang, SubBidang, KodeKegiatan, NamaKegiatan, WaktuPelaksanaan, OutputKeluaran, JenisApbdes, NamaPka)
+            VALUES (1, $bid, $sub, $kk, $nk, $wkt, $out, $jns, $pka)
+            ON CONFLICT(Id) DO UPDATE SET
+                Bidang = excluded.Bidang,
+                SubBidang = excluded.SubBidang,
+                KodeKegiatan = excluded.KodeKegiatan,
+                NamaKegiatan = excluded.NamaKegiatan,
+                WaktuPelaksanaan = excluded.WaktuPelaksanaan,
+                OutputKeluaran = excluded.OutputKeluaran,
+                JenisApbdes = excluded.JenisApbdes,
+                NamaPka = excluded.NamaPka;
+            """;
+        cmd.Parameters.AddWithValue("$bid", h.Bidang);
+        cmd.Parameters.AddWithValue("$sub", h.SubBidang);
+        cmd.Parameters.AddWithValue("$kk", h.KodeKegiatan);
+        cmd.Parameters.AddWithValue("$nk", h.NamaKegiatan);
+        cmd.Parameters.AddWithValue("$wkt", h.WaktuPelaksanaan);
+        cmd.Parameters.AddWithValue("$out", h.OutputKeluaran);
+        cmd.Parameters.AddWithValue("$jns", h.JenisApbdes);
+        cmd.Parameters.AddWithValue("$pka", h.NamaPka);
+        cmd.ExecuteNonQuery();
+    }
+
+    public List<SiltapRabRinci> GetAllSiltapRabRinci(string? filterKodeRekening = null)
+    {
+        var list = new List<SiltapRabRinci>();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        if (string.IsNullOrWhiteSpace(filterKodeRekening) || filterKodeRekening == "SEMUA")
+        {
+            cmd.CommandText = "SELECT * FROM SiltapRabRinci ORDER BY KodeRekening ASC, CAST(NoUrut AS INTEGER) ASC, NoUrut ASC, Id ASC;";
+        }
+        else
+        {
+            cmd.CommandText = "SELECT * FROM SiltapRabRinci WHERE KodeRekening = $rek ORDER BY CAST(NoUrut AS INTEGER) ASC, NoUrut ASC, Id ASC;";
+            cmd.Parameters.AddWithValue("$rek", filterKodeRekening);
+        }
+
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            list.Add(new SiltapRabRinci
+            {
+                Id = r.GetInt32(0),
+                KodeRekening = r.GetString(1),
+                NamaRekening = r.GetString(2),
+                NoUrut = r.GetString(3),
+                Uraian = r.GetString(4),
+                NamaPerangkat = r.GetString(5),
+                SumberDanaKode = r.GetString(6),
+                JumlahSatuan = Convert.ToDecimal(r.GetDouble(7)),
+                Satuan = r.GetString(8),
+                HargaSatuan = Convert.ToDecimal(r.GetDouble(9)),
+                JumlahSatuanPak = Convert.ToDecimal(r.GetDouble(10)),
+                HargaSatuanPak = Convert.ToDecimal(r.GetDouble(11))
+            });
+        }
+        return list;
+    }
+
+    public int SaveSiltapRabRinci(SiltapRabRinci item)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        if (item.Id == 0)
+        {
+            cmd.CommandText = """
+                INSERT INTO SiltapRabRinci (
+                    KodeRekening, NamaRekening, NoUrut, Uraian, NamaPerangkat,
+                    SumberDanaKode, JumlahSatuan, Satuan, HargaSatuan, JumlahSatuanPak, HargaSatuanPak
+                ) VALUES ($kr, $nr, $no, $ur, $np, $sd, $js, $sat, $hs, $jsp, $hsp);
+                SELECT last_insert_rowid();
+                """;
+        }
+        else
+        {
+            cmd.CommandText = """
+                UPDATE SiltapRabRinci SET
+                    KodeRekening=$kr, NamaRekening=$nr, NoUrut=$no, Uraian=$ur, NamaPerangkat=$np,
+                    SumberDanaKode=$sd, JumlahSatuan=$js, Satuan=$sat, HargaSatuan=$hs,
+                    JumlahSatuanPak=$jsp, HargaSatuanPak=$hsp
+                WHERE Id=$id;
+                SELECT $id;
+                """;
+            cmd.Parameters.AddWithValue("$id", item.Id);
+        }
+
+        cmd.Parameters.AddWithValue("$kr", item.KodeRekening);
+        cmd.Parameters.AddWithValue("$nr", item.NamaRekening);
+        cmd.Parameters.AddWithValue("$no", item.NoUrut);
+        cmd.Parameters.AddWithValue("$ur", item.Uraian);
+        cmd.Parameters.AddWithValue("$np", item.NamaPerangkat);
+        cmd.Parameters.AddWithValue("$sd", item.SumberDanaKode);
+        cmd.Parameters.AddWithValue("$js", (double)item.JumlahSatuan);
+        cmd.Parameters.AddWithValue("$sat", item.Satuan);
+        cmd.Parameters.AddWithValue("$hs", (double)item.HargaSatuan);
+        cmd.Parameters.AddWithValue("$jsp", (double)item.JumlahSatuanPak);
+        cmd.Parameters.AddWithValue("$hsp", (double)item.HargaSatuanPak);
+        item.Id = Convert.ToInt32(cmd.ExecuteScalar());
+        return item.Id;
+    }
+
+    public void DeleteSiltapRabRinci(int id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM SiltapRabRinci WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void ReplaceAllSiltapRabRinci(IEnumerable<SiltapRabRinci> items)
+    {
+        using var conn = OpenConnection();
+        using var tx = conn.BeginTransaction();
+        using (var del = conn.CreateCommand())
+        {
+            del.Transaction = tx;
+            del.CommandText = "DELETE FROM SiltapRabRinci;";
+            del.ExecuteNonQuery();
+        }
+        foreach (var item in items)
+        {
+            using var ins = conn.CreateCommand();
+            ins.Transaction = tx;
+            ins.CommandText = """
+                INSERT INTO SiltapRabRinci (
+                    KodeRekening, NamaRekening, NoUrut, Uraian, NamaPerangkat,
+                    SumberDanaKode, JumlahSatuan, Satuan, HargaSatuan, JumlahSatuanPak, HargaSatuanPak
+                ) VALUES ($kr, $nr, $no, $ur, $np, $sd, $js, $sat, $hs, $jsp, $hsp);
+                """;
+            ins.Parameters.AddWithValue("$kr", item.KodeRekening);
+            ins.Parameters.AddWithValue("$nr", item.NamaRekening);
+            ins.Parameters.AddWithValue("$no", item.NoUrut);
+            ins.Parameters.AddWithValue("$ur", item.Uraian);
+            ins.Parameters.AddWithValue("$np", item.NamaPerangkat);
+            ins.Parameters.AddWithValue("$sd", item.SumberDanaKode);
+            ins.Parameters.AddWithValue("$js", (double)item.JumlahSatuan);
+            ins.Parameters.AddWithValue("$sat", item.Satuan);
+            ins.Parameters.AddWithValue("$hs", (double)item.HargaSatuan);
+            ins.Parameters.AddWithValue("$jsp", (double)item.JumlahSatuanPak);
+            ins.Parameters.AddWithValue("$hsp", (double)item.HargaSatuanPak);
+            ins.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public string GetNextNoUrutSiltap(string kodeRekening)
+    {
+        var items = GetAllSiltapRabRinci(kodeRekening);
+        int max = 0;
+        foreach (var it in items)
+        {
+            if (int.TryParse(it.NoUrut.Trim().TrimEnd('.'), out var n) && n > max)
+                max = n;
+        }
+        return (max + 1).ToString("00");
     }
 
     private static DateTime ParseDate(string s) =>

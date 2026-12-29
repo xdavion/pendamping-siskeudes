@@ -1,0 +1,57 @@
+<Window x:Class="PendampingSiskiu.Windows.BuatSpjSiltapDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Buat SPJ Pencairan Siltap / Tunjangan Bulanan"
+        Width="470" Height="420"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F8FAFC">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Buat SPJ Pencairan Siltap &amp; Tunjangan" FontSize="16" FontWeight="Bold" Foreground="#0F766E"/>
+            <TextBlock Text="Otomatis menghasilkan Kwitansi, Daftar Penerimaan Gaji/Siltap, Berita Acara, dan entri BKU." FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,14"/>
+
+            <TextBlock Text="Cakupan Rincian RAB" FontSize="12" Foreground="#475569" Margin="0,0,0,4"/>
+            <ComboBox x:Name="CmbCakupan" Margin="0,0,0,10" SelectionChanged="RecalcPreview_Event">
+                <ComboBoxItem x:Name="OptRekeningAktif" Content="Rekening yang sedang dipilih saja" IsSelected="True"/>
+                <ComboBoxItem x:Name="OptSemuaRekening" Content="Semua Rekening Siltap &amp; Tunjangan (Gabungan)"/>
+            </ComboBox>
+
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.5*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Periode Bulan" FontSize="12" Foreground="#475569" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="CmbBulan" IsEditable="True"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Jumlah Bulan (Rapel)" FontSize="12" Foreground="#475569" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtJumlahBulan" Text="1" TextChanged="RecalcPreview_Text"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Tanggal Kwitansi / Pencairan" FontSize="12" Foreground="#475569" Margin="0,0,0,4"/>
+            <DatePicker x:Name="DpTanggal" Margin="0,0,0,12"/>
+
+            <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel>
+                    <TextBlock x:Name="TxtRingkasanItem" Text="0 perangkat desa" FontSize="12" Foreground="#0F766E" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="TxtRingkasanTotal" Text="Total Pencairan: Rp 0" FontSize="15" FontWeight="Bold" Foreground="#0F172A" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Batal" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="BtnBatal_Click"/>
+            <Button Content="Buat SPJ &amp; Buka Generator →" Style="{StaticResource PrimaryButton}" Click="BtnOk_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
