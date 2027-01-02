@@ -52,7 +52,9 @@ public partial class MainWindow : Window
         _db = new DatabaseService();
         _updater = new AppUpdaterService(AppUpdaterService.DefaultOwner, AppUpdaterService.DefaultRepo);
 
-        TxtSidebarVersion.Text = $"Versi {AppUpdaterService.GetCurrentVersion()} • SQLite Offline";
+        var ver = AppUpdaterService.GetCurrentVersion();
+        TxtSidebarVersion.Text = $"Versi {ver} • SQLite Offline";
+        TxtFooterLicenseVersion.Text = $"MIT License • v{ver}";
 
         _isInitialized = true;
         InitTaxCalculatorPresets();
@@ -1728,5 +1730,17 @@ public partial class MainWindow : Window
         // Format Indonesia: titik pemisah ribuan (2.250.000 atau 2.250.000,00), koma desimal
         var normalized = s.Replace(".", "").Replace(",", ".");
         return decimal.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out var val) ? val : 0m;
+    }
+
+    private void OpenDeveloperGitHub_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/xdavion")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch { }
     }
 }

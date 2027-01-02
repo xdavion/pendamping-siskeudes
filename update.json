@@ -1,6 +1,6 @@
 {
-  "versionName": "1.1.0",
-  "windowsUrl": "https://github.com/xdavion/pendamping-siskeudes/releases/latest/download/PendampingSiskeudes-v1.1.0-win-x64.exe",
+  "versionName": "1.1.1",
+  "windowsUrl": "https://github.com/xdavion/pendamping-siskeudes/releases/latest/download/PendampingSiskeudes-v1.1.1-win-x64.exe",
   "sha256": "",
-  "changelog": "v1.1.0: Menambahkan modul Input Siltap & Tunjangan (RAB Rinci ala Siskeudes), Import otomatis dari PDF RAB Siskeudes, Cetak RAB/Perubahan RAB PDF & Excel, serta Konversi 1-Klik ke SPJ Pencairan Bulanan."
+  "changelog": "Pembaruan v1.1.1:\n- Menambahkan lisensi resmi MIT License.\n- Menambahkan footer kredit pengembang (xdavion) dengan avatar mini dan tautan cepat ke profil GitHub."
 }

@@ -8,9 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>PendampingSiskeudes</AssemblyName>
     <RootNamespace>PendampingSiskiu</RootNamespace>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.1.1</Version>
+    <AssemblyVersion>1.1.1.0</AssemblyVersion>
+    <FileVersion>1.1.1.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Pendamping Siskeudes - Generator SPJ Otomatis</Product>
     <Company>Pendamping Siskeudes</Company>
@@ -23,6 +23,10 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
     <PackageReference Include="PdfPig" Version="0.1.10" />
     <PackageReference Include="QuestPDF" Version="2024.12.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\xdavion-avatar.png" />
   </ItemGroup>
 
 </Project>
